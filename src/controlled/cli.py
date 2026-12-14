@@ -5,12 +5,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import statistics
 import subprocess
+import time
+import urllib.parse
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from dataclasses import asdict
 from pathlib import Path
 
 from minibench.queries import ground_truth, union_store
 
+from .askstars import asks
+from .askstars import select as select_by_asks
 from .charsets import characteristic_sets, select
 from .generate import Config, endpoints, generate
 
@@ -115,6 +122,48 @@ def command_charsets(config: Config, out: Path) -> int:
     return 0
 
 
+def _ask(endpoint: str, query: str) -> bool:
+    """The answer of an endpoint to an ASK query."""
+    body = urllib.parse.urlencode({"query": query}).encode()
+    request = urllib.request.Request(endpoint, body, {"Accept": "application/sparql-results+json"})
+    with urllib.request.urlopen(request, timeout=60) as response:
+        return bool(json.load(response)["boolean"])
+
+
+def command_asks(config: Config, repetitions: int, out: Path) -> int:
+    """The runtime selection by ASK queries on stars of every query: the endpoints of each triple pattern, their pairs,
+    the ASK requests, and the wall-clock time of sending them all concurrently, as FedX does, over the repetitions."""
+    urls = {endpoint.name: endpoint.url for endpoint in endpoints(config)}
+    report = {}
+    with ThreadPoolExecutor(max_workers=64) as pool:
+        for path in sorted(QUERIES.glob("*.sparql")):
+            query = path.read_text()
+            requests = [(name, one.query) for one in asks(query) for name in urls]
+            times: list[float] = []
+            answers: dict[tuple[str, str], bool] = {}
+            for _ in range(repetitions):
+                start = time.perf_counter()
+                found = list(pool.map(lambda request: _ask(urls[request[0]], request[1]), requests))
+                times.append((time.perf_counter() - start) * 1000)
+                run = dict(zip(requests, found, strict=True))
+                if answers and run != answers:
+                    raise RuntimeError(f"{path.stem}: the endpoints changed their ASK answers between runs")
+                answers = run
+            selection = select_by_asks(query, list(urls), lambda name, one: answers[(name, one)])
+            report[path.stem] = {
+                "patterns": {str(i): e for i, e in selection.patterns.items()},
+                "pairs": selection.pairs,
+                "requests": selection.requests,
+                "timesMs": times,
+                "medianMs": statistics.median(times),
+            }
+            print(
+                f"{path.stem}: {selection.pairs} pairs, {selection.requests} requests, {statistics.median(times):.1f} ms"
+            )
+    _write_json(out, report)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(prog="controlled", description=__doc__)
     parser.add_argument("--config", type=Path, default=CONFIG)
@@ -128,6 +177,9 @@ def main(argv: list[str] | None = None) -> int:
     report.add_argument("--out", type=Path, default=ROOT / "report" / "report.json")
     charsets = commands.add_parser("charsets", help="select the sources of every query by characteristic sets")
     charsets.add_argument("--out", type=Path, default=ROOT / "report" / "charsets.json")
+    ask = commands.add_parser("asks", help="select the sources of every query by ASK queries on stars")
+    ask.add_argument("--repetitions", type=int, default=10)
+    ask.add_argument("--out", type=Path, default=ROOT / "report" / "asks.json")
     arguments = parser.parse_args(argv)
     config = Config.load(arguments.config)
     if arguments.command == "generate":
@@ -136,6 +188,8 @@ def main(argv: list[str] | None = None) -> int:
         return command_truth(config)
     if arguments.command == "run":
         return command_run(config, arguments.repetitions, arguments.timeout)
+    if arguments.command == "asks":
+        return command_asks(config, arguments.repetitions, arguments.out)
     if arguments.command == "charsets":
         return command_charsets(config, arguments.out)
     return command_report(arguments.out)
