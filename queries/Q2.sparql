@@ -1,0 +1,6 @@
+# Stage 3: users aged 65 or more, which only the endpoints of the two oldest age groups hold.
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+SELECT ?u ?a WHERE {
+  ?u foaf:age ?a .
+  FILTER(?a >= 65)
+}

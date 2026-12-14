@@ -1,0 +1,6 @@
+# Control: the given name is optional, so no endpoint may be pruned (every user with a full name is an answer).
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+SELECT ?n ?g WHERE {
+  ?u foaf:name ?n .
+  OPTIONAL { ?u foaf:givenName ?g }
+}

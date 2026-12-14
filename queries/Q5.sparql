@@ -1,0 +1,8 @@
+# Stage 2 across a join: the given names of the acquaintances that also have a full name.
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+SELECT ?n ?g WHERE {
+  ?u foaf:name ?n .
+  ?u foaf:knows ?v .
+  ?v foaf:givenName ?g .
+  ?v foaf:name ?m .
+}

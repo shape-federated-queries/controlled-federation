@@ -1,0 +1,8 @@
+# Stage 3 across a join: minors who know someone aged 75 or more.
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+SELECT ?u ?v WHERE {
+  ?u foaf:age ?a .
+  ?u foaf:knows ?v .
+  ?v foaf:age ?b .
+  FILTER(?a < 18 && ?b >= 75)
+}

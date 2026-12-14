@@ -1,0 +1,8 @@
+# Stages 2 and 3: minors with a full name and a given name, which a single endpoint holds.
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+SELECT ?n ?g ?a WHERE {
+  ?u foaf:name ?n .
+  ?u foaf:givenName ?g .
+  ?u foaf:age ?a .
+  FILTER(?a < 18)
+}

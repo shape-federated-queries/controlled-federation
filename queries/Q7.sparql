@@ -1,0 +1,6 @@
+# Control: a filter that every age satisfies, so no endpoint may be pruned.
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+SELECT ?u ?a WHERE {
+  ?u foaf:age ?a .
+  FILTER(?a >= 0)
+}

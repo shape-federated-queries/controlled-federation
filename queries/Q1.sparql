@@ -1,0 +1,7 @@
+# Stage 2: users with a full name and a given and family name, which only the "both" endpoints hold.
+PREFIX foaf: <http://xmlns.com/foaf/0.1/>
+SELECT ?n ?g ?f WHERE {
+  ?u foaf:name ?n .
+  ?u foaf:givenName ?g .
+  ?u foaf:familyName ?f .
+}
